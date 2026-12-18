@@ -108,7 +108,7 @@ function quoteOk(quote,text){const t=norm(text);let at=0;for(const seg of String
 function fromLegacy(r,ctx){if(!r)return null;if(r.schema>=2)return r;
   const out={schema:VERSION,book:ctx.b,chapter:ctx.c,passage_range:`${ctx.b}.${ctx.c}`,standard_work:ctx.work,genre:genreOf(ctx.b,ctx.c,ctx.work),meta:{origin:r.at?'generated-v1':'legacy',level:'quick'}};
   if(r.meaning)out.chapter_overview=r.meaning;
-  if(r.story&&r.story.length)out.story_or_explanation={format:'narrative',sections:[{paragraphs:r.story}]};
+  if(r.story&&r.story.length)out.story_or_explanation={format:'narrative',retold:true,sections:[{paragraphs:r.story}]};// the short notes retell the chapter in plain modern words, so quoted speech is often paraphrased
   if(r.context)out.historical_context=[{label:'scripture',text:r.context}];
   if(r.outline&&r.outline.length)out.chapter_outline=r.outline.map(o=>{const m=String(o).match(/^\s*(?:vv?\.?\s*)?(\d+(?:\s*[–-]\s*\d+)?)\s*[:.)—–-]\s*(.+)$/);return m?{verses:m[1].replace(/\s/g,'').replace('–','-'),subject:m[2]}:{subject:String(o)}});
   if(r.key_terms&&r.key_terms.length)out.key_words=r.key_terms.map(t=>({term:t.term,in_passage:t.note}));
@@ -259,7 +259,7 @@ function render(st,o){
   const out=[];
   const B={
     chapter_overview:()=>`<p class="lead">${fmt(st.chapter_overview)}</p>`,
-    story_or_explanation:()=>{const se=st.story_or_explanation;return se.sections.map(s=>`${s.heading||s.verses?`<h4 class="ssh">${esc(s.heading||'')}${s.verses?` <span class="vr">${R(s.verses,true)}</span>`:''}</h4>`:''}${s.paragraphs.map(p=>`<p>${fmt(p)}</p>`).join('')}`).join('')},
+    story_or_explanation:()=>{const se=st.story_or_explanation;return (se.retold?'<p class="small muted sretold">Retold in plain words. Words in quotation marks may be paraphrased, so read the chapter for the exact wording.</p>':'')+se.sections.map(s=>`${s.heading||s.verses?`<h4 class="ssh">${esc(s.heading||'')}${s.verses?` <span class="vr">${R(s.verses,true)}</span>`:''}</h4>`:''}${s.paragraphs.map(p=>`<p>${fmt(p)}</p>`).join('')}`).join('')},
     historical_context:()=>st.historical_context.map(h=>`<div class="sctx"><p>${h.label&&CTX_LABEL[h.label]?`<span class="stag st-${h.label}">${CTX_LABEL[h.label]}</span> `:''}${fmt(h.text)}</p></div>`).join(''),
     chapter_outline:()=>`<ol class="soutline">${st.chapter_outline.map(x=>`<li><span class="vr">${x.verses?R(x.verses,true):''}</span><div><b>${esc(x.subject)}</b>${x.explanation?`<p>${fmt(x.explanation)}</p>`:''}${x.key?`<p class="small key">${ic('spark')} ${fmt(x.key)}</p>`:''}</div></li>`).join('')}</ol>`,
     important_verses:()=>st.important_verses.map(v=>`<div class="siv"><p class="ivref">${R(v.ref)}</p>${v.quote?`<blockquote class="ivq">“${esc(v.quote)}” ${tag('scripture')}</blockquote>`:''}<dl><dt>Why it matters</dt><dd>${fmt(v.why)}</dd><dt>Key takeaway</dt><dd><b>${fmt(v.takeaway)}</b></dd>${v.deeper?`<dt>Deeper understanding</dt><dd>${fmt(v.deeper)}</dd>`:''}</dl></div>`).join(''),
