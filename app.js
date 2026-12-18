@@ -17,6 +17,7 @@ const getCites=id=>CITES[id]?Promise.resolve(CITES[id]):load('data/cites/'+id+'.
 const KEY='liahona.v1';
 const DEF={instDone:{},semDone:{},whl:{},phl:{},pn:{},sfx:true,openStreak:true,lock:{on:false,min:5,apps:[]},lockAgreed:false,lockPending:'',fnOn:true,dictOn:true,theme:'system',fs:18,gam:true,streakOn:true,goal:10,hl:{},notes:{},bm:[],read:{},recent:[],last:null,days:{},xp:[],xpKeys:{},journal:[],quiz:{rounds:0,correct:0,total:0},journey:{},opened:{talk:{},lesson:{},conn:0},ai:{},lessonsDone:{},timer:null,seenHello:'',name:'',chexOpen:false,grace:1,graceDays:{},graceEarned:{},graceNote:'',graceChecked:'',quick:{n:0,day:'',today:0},remind:{on:false,h:20,m:0},remindAsked:false,rankTier:-1};
 let S;try{S=Object.assign({},DEF,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){S=Object.assign({},DEF)}
+S.study=Object.assign({mode:'deep',kc:{},chal:{},gen:{}},S.study||{});
 if(!S.read5From){const _d=new Date();S.read5From=_d.getFullYear()+'-'+String(_d.getMonth()+1).padStart(2,'0')+'-'+String(_d.getDate()).padStart(2,'0')}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 const pad=n=>String(n).padStart(2,'0');
@@ -130,7 +131,7 @@ let depth=0;
 const top=(title,{back=false,actions=''}={})=>`<header class="top">${back?`<button class="ib" data-back aria-label="Back">${ic('back')}</button><h1>${esc(title)}</h1>`:title?`<h1 class="big">${esc(title)}</h1>`:`<a class="brand" href="#home">${logo()}<span>Project Liahona</span></a><span class="sp"></span>`}${actions}</header>`;
 const topActs=()=>`<a class="ib" href="#search" aria-label="Search">${ic('search')}</a><a class="ib" href="#progress" aria-label="Progress">${ic('chart')}</a><a class="ib" href="#settings" aria-label="Settings">${ic('gear')}</a>`;
 const NAV=[['home','Home','home'],['library','Scriptures','book'],['study','Study','study'],['games','Games','game'],['journal','Journal','journal']];
-const SECTION={home:'home',library:'library',work:'library',book:'library',read:'library',study:'study',cfm:'study',manual:'study',lesson:'study',conf:'study',confs:'study',talk:'study',index:'study',search:'study',speakers:'study',games:'games',game:'games',journal:'journal',entry:'journal'};
+const SECTION={home:'home',library:'library',work:'library',book:'library',read:'library',cs:'library',study:'study',cfm:'study',manual:'study',lesson:'study',conf:'study',confs:'study',talk:'study',index:'study',search:'study',speakers:'study',games:'games',game:'games',journal:'journal',entry:'journal'};
 
 /* ---------- streak widget and milestones ---------- */
 const MILES=[3,7,14,30,50,100,150,200,365,500,730,1000];
@@ -253,12 +254,13 @@ VIEWS.book=async id=>{const b=BK[id];const n=bkProg(b);const lastC=S.last&&S.las
   ${bookSum(id)}
   <div class="sh" style="margin-top:0"><h3 class="h3">${chLabel(b)}s</h3>${lastC?`<a href="#read-${id}-${lastC}">Continue ${lastC}</a>`:''}</div>
   <div class="chgrid">${b.ch.map((_,i)=>`<a href="#read-${id}-${i+1}" class="${lastC===i+1?'last':S.read[id+'.'+(i+1)]?'read':''}" aria-label="${chLabel(b)} ${i+1}${S.read[id+'.'+(i+1)]?', read':''}">${i+1}</a>`).join('')}</div>
-  <a class="fcard" href="#index-${id}" style="margin-top:20px"><span class="tile">${ic('bars')}</span><span class="grow"><span class="t">${esc(b.name)} in the Citation Index</span><span class="s">How often each ${chLabel(b).toLowerCase()} is cited</span></span>${ic('next')}</a>
+  <a class="fcard" href="#cs-${id}" style="margin-top:20px"><span class="tile">${ic('layers')}</span><span class="grow"><span class="t">Study ${esc(b.name)}</span><span class="s">Chapter-by-chapter overviews, studies and knowledge checks</span></span>${ic('next')}</a>
+  <a class="fcard" href="#index-${id}" style="margin-top:10px"><span class="tile">${ic('bars')}</span><span class="grow"><span class="t">${esc(b.name)} in the Citation Index</span><span class="s">How often each ${chLabel(b).toLowerCase()} is cited</span></span>${ic('next')}</a>
   <details class="card bcx" id="bcx" ${S.bcxOpen?'open':''}><summary><b>${chLabel(b)} by ${chLabel(b).toLowerCase()}</b></summary><ol class="bcl" id="bcl"><li class="small muted">Loading…</li></ol></details>`,after(){
   const d=$('#bcx');if(d)d.addEventListener('toggle',()=>{S.bcxOpen=d.open;save()});
   getBook(id).then(bk=>{const el=$('#bsi');if(el&&bk.intro){el.textContent=bk.intro;el.hidden=false;el.onclick=()=>el.classList.toggle('open')}}).catch(()=>{});
-  getExplain(id).catch(()=>null).then(()=>getBook(id)).then(bk=>{const ol=$('#bcl');if(!ol)return;const ex=EXPL[id]||{};
-   ol.innerHTML=b.ch.map((_,i)=>{const c=i+1;const m=(S.ai['chapter:'+id+'.'+c+'.0']||ex[c]||{}).meaning||(bk.h&&bk.h[c])||'';const rd=S.read[id+'.'+c];
+  Promise.all([getExplain(id).catch(()=>null),getStudy(id).catch(()=>null)]).then(()=>getBook(id)).then(bk=>{const ol=$('#bcl');if(!ol)return;const ex=EXPL[id]||{};
+   ol.innerHTML=b.ch.map((_,i)=>{const c=i+1;const m=((STUDY[id]||{})[c]||{}).chapter_overview||(S.ai['chapter:'+id+'.'+c+'.0']||ex[c]||{}).meaning||(bk.h&&bk.h[c])||'';const rd=S.read[id+'.'+c];
     return`<li><a href="#read-${id}-${c}"><span class="bcn${rd?' rd':''}">${c}</span><span class="bct">${esc(m.length>170?m.slice(0,170)+'…':m)}</span></a></li>`}).join('')}).catch(()=>{const ol=$('#bcl');if(ol)ol.innerHTML='<li class="small muted">Could not load the chapter list.</li>'})}}};
 
 function verseCites(id,cites,c,v){const out=[];for(const[v1,v2,si,k]of(cites[c]||[]))if(v>=v1&&v<=v2&&!fullCh(id,c,v1,v2))out.push([si,k]);return out}
@@ -268,12 +270,12 @@ VIEWS.read=async arg=>{
   S.last={b:id,c};S.recent=[{b:id,c},...S.recent.filter(r=>!(r.b===id&&r.c===c))].slice(0,12);save();journey('read');
   const vs=bk.v[c-1];const head=bk.h[c];const chCites=(ct[c]||[]).filter(([v1,v2])=>fullCh(id,c,v1,v2));
   const counts=vs.map((_,i)=>verseCites(id,ct,c,i+1).filter(x=>x[1]==='c').length);
-  const isRead=S.read[id+'.'+c];await getExplain(id).catch(()=>null);const ex=S.ai['chapter:'+id+'.'+c+'.0']||(EXPL[id]&&EXPL[id][c]);
+  const isRead=S.read[id+'.'+c];await Promise.all([getExplain(id).catch(()=>null),getStudy(id).catch(()=>null)]);const ex=chapterStudy(id,c);
   const html=`<div class="reader classic"><p class="kicker rbook">${esc(WK[b.work].name)}${WK[b.work].name===b.name?'':' · '+esc(b.name)}</p><h2 class="chead">${b.ch.length>1||id==='dc'?`${id==='dc'?'Section':'Chapter'} ${c}`:esc(b.name)}</h2>
    ${c===1&&bk.intro?`<p class="summary intro">${esc(bk.intro)}</p>`:''}
    ${head?`<p class="summary chsum">${esc(head).replace(/\b(b\.c\.|a\.d\.)/gi,m=>`<span class="sc">${m.toLowerCase()}</span>`)}</p>`:''}
-   ${ex?`<details class="chex" id="chex" ${S.chexOpen?'open':''}><summary>${ic('spark')} Chapter explanation</summary>${renderAI({...ex,noRe:1})}</details>`:''}
-   <div class="rtools"><button class="chip pri" id="chstudy">${ic('spark')} ${ex?'Chapter study':'Explain this chapter'}</button>${chCites.length?`<button class="chip" id="chcites">${ic('mic')} ${chCites.length} lessons & talks</button>`:''}<a class="chip" href="#index-${id}-${c}">${ic('bars')} Citation index</a>${semFor(id,c).length?`<button class="chip" id="chsem">${ic('book')} ${semFor(id,c).length} Seminary lesson${semFor(id,c).length>1?'s':''}</button>`:''}</div>
+   ${ex?`<details class="chex" id="chex" ${S.chexOpen?'open':''}><summary>${ic('spark')} Chapter explanation</summary>${SE.render(ex.st,{books:SEB,mode:'quick',ic})}<a class="btn sm soft chexgo" href="#cs-${id}-${c}">${ic('layers')} Open the full study</a></details>`:''}
+   <div class="rtools"><button class="chip pri" id="chstudy">${ic('spark')} ${ex&&ex.src==='full'?'Full chapter study':'Chapter study'}</button>${chCites.length?`<button class="chip" id="chcites">${ic('mic')} ${chCites.length} lessons & talks</button>`:''}<a class="chip" href="#index-${id}-${c}">${ic('bars')} Citation index</a>${semFor(id,c).length?`<button class="chip" id="chsem">${ic('book')} ${semFor(id,c).length} Seminary lesson${semFor(id,c).length>1?'s':''}</button>`:''}</div>
    <div class="verses" id="verses">${vs.map((t,i)=>{const k=`${id}.${c}.${i+1}`;return`<span class="v ${S.hl[k]?'hl-'+S.hl[k]:''}" data-v="${i+1}" id="v${i+1}" tabindex="0" role="button" aria-label="Verse ${i+1}"><span class="vn">${i+1}</span><span class="vx">${markVerse(t,ns[i+1])}${S.notes[k]?`<span class="note-ic" aria-label="has note">${ic('pen')}</span>`:''}</span>${counts[i]?`<span class="cc" aria-label="${counts[i]} citations">${counts[i]}</span>`:''}</span>`}).join('')}</div>
    ${LIBX.facts.filter(f=>f.b===id&&c>=f.c&&c<=(f.c2||f.c)).map(f=>factCard(f)).join('')}
    <p class="rnote">Tap a verse to highlight, bookmark, copy or add a note. Tap a blue word for its footnote, or an underlined word for its meaning. Numbers on the right count the conference talks and lessons that cite it.</p>
@@ -288,7 +290,7 @@ VIEWS.read=async arg=>{
     el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){if(e.target.closest('.fn,.dw')){e.preventDefault();e.target.click();return}const s=e.target.closest('.v');if(s){e.preventDefault();open(+s.dataset.v)}}});
     $('#mark').onclick=()=>{if(S.read[id+'.'+c]===today())return;S.read[id+'.'+c]=today();sfx('pop');act('read');xp(`read:${id}.${c}:${today()}`,15,'Scripture reading');save();render()};
     $('#fsup').onclick=()=>{S.fs=Math.min(28,S.fs+1);save();applyTheme()};$('#fsdown').onclick=()=>{S.fs=Math.max(14,S.fs-1);save();applyTheme()};
-    $('#chstudy').onclick=()=>getExplain(id).then(()=>chapterSheet(id,c,vs,head,ct),()=>chapterSheet(id,c,vs,head,ct));
+    $('#chstudy').onclick=()=>{location.hash=`cs-${id}-${c}`};
     $('#chcites')&&($('#chcites').onclick=()=>sheet(`<h3 class="h2" style="margin-top:0">Whole-chapter references</h3><p class="small muted">Lessons and talks that assign or cite all of ${esc(refStr(id,c))}.</p><ul class="list">${sortSrc(chCites.map(x=>x[2])).map(si=>srcLi(si)).join('')}</ul>`));
     const cx=$('#chex');if(cx)cx.addEventListener('toggle',()=>{S.chexOpen=cx.open;save()});
     if(vsel){const t=$('#v'+vsel);if(t){t.classList.add('sel');t.scrollIntoView({block:'center'})}}
@@ -454,7 +456,7 @@ function verseSheet(id,c,v,text,ct){
     const tp=el.querySelector('#tp');
     const T={cites:()=>{journey('understand');return(gc.length+cf.length)?`${gc.length?`<h4 class="h3">General Conference · ${gc.length}</h4><ul class="list">${gc.slice(0,60).map(si=>srcLi(si)).join('')}</ul>${gc.length>60?`<p class="small muted">Showing the 60 most recent of ${gc.length}.</p>`:''}`:''}${cf.length?`<h4 class="h3">Come, Follow Me · ${cf.length}</h4><ul class="list">${cf.map(si=>srcLi(si,list.find(x=>x[0]===si)[1]==='r'?' · reading assignment':'')).join('')}</ul>`:''}<p class="tiny muted">Direct citations only: a talk is listed when it links this verse in its text or notes, and a lesson when its text names the reference.</p>`:`<div class="empty">${mascot('explorer')}<p>No talk or lesson in this library cites this verse directly yet.</p></div>`},
       conn:()=>{S.opened.conn++;save();journey('discover');return co.length?`<p class="small muted">Verses that are cited together with ${esc(refStr(id,c,v))} in two or more talks or lessons.</p><ul class="list">${co.map(([kk,n])=>{const[b2,c2,a,z]=kk.split('.');return`<li><a class="li" href="#read-${b2}-${c2}-${a}"><span class="grow"><span class="t">${esc(refStr(b2,+c2,+a,+z))}</span><span class="s" style="display:block">Cited together in ${n} sources · <span class="tag off">Shared citation</span></span></span>${ic('next')}</a></li>`}).join('')}</ul><p class="tiny muted">A shared citation shows that teachers connected these passages. It is not an official footnote cross-reference.</p>`:`<div class="empty"><p>No co-citations found for this verse yet.</p></div>`},
-      ai:()=>aiPanel('verse',id,c,v,text,list),
+      ai:()=>`<a class="fcard" href="#cs-${id}-${c}-${v}" style="margin-bottom:12px"><span class="tile">${ic('layers')}</span><span class="grow"><span class="t">Study this verse</span><span class="s">Teachings, key words and connections from the chapter study</span></span>${ic('next')}</a>`+aiPanel('verse',id,c,v,text,list),
       note:()=>`<label class="small muted" for="nt">Private note, saved on this device only</label><textarea id="nt" style="margin-top:8px;min-height:140px" placeholder="What stands out to you in this verse?">${esc(S.notes[k]||'')}</textarea><div class="row" style="margin-top:10px;flex-wrap:wrap"><button class="btn sm" id="nsave">${ic('check')} Save note</button><a class="btn sm ghost" href="#entry-new-${id}.${c}.${v}">${ic('journal')} Journal reflection</a></div>`};
     const show=n=>{el.querySelectorAll('[role=tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===n));tp.innerHTML=T[n]();bindTab(n)};
     const bindTab=n=>{if(n==='note')tp.querySelector('#nsave').onclick=()=>{const t=tp.querySelector('#nt').value.trim();if(t)S.notes[k]=t;else delete S.notes[k];save();toast('Note saved');render().then(()=>{})};if(n==='ai')bindAI(tp)};
@@ -466,14 +468,6 @@ function verseSheet(id,c,v,text,ct){
     el.querySelector('#ntb').onclick=()=>{show('note');const ta=tp.querySelector('#nt');if(ta){ta.scrollIntoView({block:'center'});ta.focus({preventScroll:true})}};
     el.querySelector('#cpb').onclick=()=>{navigator.clipboard?.writeText(`${refStr(id,c,v)} — ${text}`).then(()=>toast('Copied'),()=>toast('Copy is not available here'))};
   })}
-function chapterSheet(id,c,vs,head,ct){journey('understand');
-  const all=[];for(const[v1,v2,si,k]of(ct[c]||[]))all.push(si);const ss=sortSrc(all);
-  const top=vs.map((_,i)=>[i+1,verseCites(id,ct,c,i+1).filter(x=>x[1]==='c').length]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]).slice(0,5);
-  sheet(`<div class="shh"><b>${esc(refStr(id,c))} · Chapter study</b><button class="ib" data-close aria-label="Close">${ic('x')}</button></div>
-  ${head?`<p class="summary">${esc(head)}</p><p class="tiny muted">Official chapter summary</p>`:''}
-  <h4 class="h3">Study explanation</h4><div id="tp">${aiPanel('chapter',id,c,0,vs.map((t,i)=>(i+1)+' '+t).join('\n'),[])}</div>
-  <h4 class="h3">Most-cited verses</h4>${top.length?`<div class="chips">${top.map(([v,n])=>`<a class="chip" href="#read-${id}-${c}-${v}">v${v} · ${n}</a>`).join('')}</div>`:'<p class="small muted">No verse-level citations yet.</p>'}
-  <h4 class="h3">Talks and lessons on this chapter · ${ss.length}</h4>${ss.length?`<ul class="list">${ss.slice(0,40).map(si=>srcLi(si)).join('')}</ul>`:'<p class="small muted">None yet.</p>'}`,el=>{el.querySelector('[data-close]').onclick=closeSheet;bindAI(el.querySelector('#tp'))})}
 
 /* ---------- AI study explanation (only where the host offers Claude) ---------- */
 let sampleFn=null;(async()=>{try{if(window.claude?.use)sampleFn=await window.claude.use('sample')}catch(e){}})();
@@ -503,6 +497,85 @@ function bindAI(tp){const go=tp.querySelector('#aigo'),re=tp.querySelector('#air
     const prompt=`You write study explanations for PROJECT LIAHONA, a Latter-day Saint scripture study app. Rules: explain only from the scripture text given; do not invent quotations, historical details, dates or cross-references; do not claim to speak for the Church or for any prophet; separate what the text states from applications; keep a reverent, plain tone; say when something is uncertain.\n\nPassage: ${ctx.kind==='verse'?refStr(ctx.id,ctx.c,ctx.v):refStr(ctx.id,ctx.c)}\n${ctx.kind==='verse'?`Verse text: ${ctx.text}\n`:''}${head?`Official chapter summary: ${head}\n`:''}Chapter text:\n${chText}\n${srcs?`\nThe app's citation index shows these sources cite the passage (titles only, you have not read them; do not describe their content):\n${srcs}\n`:''}\nReturn JSON only: {"meaning": "2-3 sentences of plain-language meaning", "context": "who is speaking, to whom, what is happening, from the chapter text", ${ctx.kind==='chapter'?'"outline": ["short section outline items with verse ranges"],':''} "key_terms": [{"term":"word or phrase from the text","note":"short note"}], "principles": [{"text":"principle","kind":"explicit or application"}], "today": ["2-3 concrete ways this applies in everyday life today: family, work or school, friendships, trials, social media, service; specific and warm, never preachy"], "questions": ["3 inspiring personal questions to ponder or write about in a journal"], "uncertainty": "one sentence on any interpretive uncertainty, or empty"}`;
     try{const r=await sampleFn.json(prompt,{modelTier:'default'});r.at=Date.now();S.ai[ctx.key]=r;save();tp.innerHTML=renderAI(r);bindAI(tp);journey('understand')}
     catch(e){go.disabled=false;out.innerHTML=`<p class="small muted">${e&&e.code==='not_granted'?'Study notes are not allowed here.':e&&e.code==='rate_limited'?'Too many requests just now. Try again in a minute.':'Could not get an explanation right now.'}</p>`}}}
+
+/* ---------- Scripture Study Engine (study.js) ---------- */
+const SE=window.StudyEngine;const STUDY={};window.__loadStudy=(id,d)=>{STUDY[id]=d};
+const getStudy=id=>STUDY[id]?Promise.resolve(STUDY[id]):(window.STUDY_INDEX||{})[id]?load('data/study/'+id+'.js').then(()=>STUDY[id]):Promise.resolve(null);
+const SEB={};C.books.forEach(b=>SEB[b.id]={ch:b.ch,work:b.work,name:b.name});
+const seEnv={books:SEB,verses:(b,c)=>BOOK[b]?BOOK[b].v[c-1]:null};
+const stKey=p=>'cs:'+SE.passageArg(p);
+// best study for one chapter: written full study > study generated on this device > short notes
+function chapterStudy(id,c){const w=STUDY[id]&&STUDY[id][c];if(w)return{st:w,src:'full'};const g=S.study.gen['cs:'+id+'-'+c];if(g)return{st:g,src:'gen'};
+  const l=S.ai['chapter:'+id+'.'+c+'.0']||(EXPL[id]&&EXPL[id][c]);return l?{st:SE.fromLegacy(l,{b:id,c,work:BK[id].work}),src:'notes'}:null}
+// narrow a chapter study to selected verses (only items whose verses fall in the range)
+function narrowStudy(st,v1,v2){const ctx={b:st.book,c:+st.chapter};const hit=ref=>{const r=SE.parseRef(ref,ctx,SEB);return r&&r.local&&r.c===ctx.c&&r.v2>=v1&&r.v1<=v2};
+  const o={...st,passage_range:`${st.book}.${st.chapter}.${v1}-${v2}`};const f=(k,fn)=>{if(Array.isArray(st[k]))o[k]=st[k].filter(fn)};
+  if(st.story_or_explanation){const ss=st.story_or_explanation.sections;const any=ss.some(s=>s.verses);o.story_or_explanation={...st.story_or_explanation,sections:any?ss.filter(s=>!s.verses||hit(s.verses)):ss}}
+  f('chapter_outline',x=>hit(x.verses));f('important_verses',x=>hit(x.ref));f('deeper_understanding',x=>hit(x.ref));f('knowledge_check',x=>hit(x.ref));
+  f('principles_and_doctrines',x=>(x.refs||[]).some(hit));f('teachings_about_jesus_christ',x=>(x.refs||[]).some(hit));
+  const t=(BOOK[st.book].v[st.chapter-1]||[]).slice(v1-1,v2).join(' ');f('key_words',x=>SE.quoteOk(x.term,t));
+  delete o.chapter_summary;delete o.modern_applications;delete o.personal_challenge;return o}
+const SRCNAME={full:['Full study','Checked against the scripture text'],gen:['Generated study','Written on this device, then checked against the scripture text'],notes:['Short notes','Quick study notes. Deep study is not written for this chapter yet.']};
+VIEWS.cs=async arg=>{
+  const p=SE.parsePassage(arg,SEB);if(!p)throw new Error('That passage is not in this library.');
+  const b=BK[p.b],scope=SE.scopeOf(p),label=SE.passageLabel(p,SEB);
+  const [bk]=await Promise.all([getBook(p.b),getStudy(p.b).catch(()=>null),getExplain(p.b).catch(()=>null)]);
+  const mode=S.study.mode||'deep';const key=stKey(p);
+  const tabs=`<div class="seg smode" role="tablist" aria-label="Study mode">${SE.MODES.map(([m,t,d])=>`<button role="tab" data-m="${m}" aria-selected="${m===mode}" title="${esc(d)}">${esc(t)}</button>`).join('')}</div>`;
+  const head=(sub,badge)=>`<header class="shead"><p class="kicker">${esc(WK[b.work].name)}${sub?' · '+esc(sub):''}</p><h2 class="h1">${esc(label)}</h2>${badge||''}</header>`;
+  if(scope==='book'||scope==='chapters'){
+    const c1=scope==='book'?1:p.c1,c2=scope==='book'?b.ch.length:p.c2;const rows=[];const kcs=[];
+    for(let c=c1;c<=c2;c++){const x=chapterStudy(p.b,c);const st=x&&x.st;const sum=st&&st.chapter_summary&&st.chapter_summary.remember;
+      if(x&&x.src==='full')(st.knowledge_check||[]).forEach(q=>kcs.push({...q,ref:c+'.'+String(q.ref).replace(/-(\d+)$/,'-$1')}));
+      rows.push(`<a class="fcard schc" href="#cs-${p.b}-${c}"><span class="bcn">${c}</span><span class="grow">${st&&st.chapter_title?`<span class="t">${esc(st.chapter_title)}</span>`:''}<span class="s">${esc((st&&st.chapter_overview||bk.h[c]||'').slice(0,220))}${(st&&st.chapter_overview||'').length>220?'…':''}</span>${sum?`<span class="s rem">“${esc(sum)}”</span>`:''}${x&&x.src==='full'?'<span class="tag off">Full study</span>':''}</span>${ic('next')}</a>`)}
+    let body;if(mode==='interactive'){body=kcs.length?SE.render({schema:2,book:p.b,chapter:c1,knowledge_check:kcs},{books:SEB,mode,ic,done:S.study.kc[key]||{}}):`<div class="empty">${mascot('explorer')}<p>Knowledge checks come from full chapter studies. None of the chapters in ${esc(label)} has one yet.</p></div>`}
+    else body=`${scope==='book'?bookSum(p.b)+(bk.intro?`<p class="summary intro">${esc(bk.intro)}</p>`:''):''}<p class="small muted">${scope==='book'?`Study ${esc(b.name)} one ${chLabel(b).toLowerCase()} at a time. Each card opens that ${chLabel(b).toLowerCase()}’s study.`:'Each card opens that chapter’s study.'}</p><div class="stack">${rows.join('')}</div><p class="sdisc">${esc(SE.DISCLAIMER)}</p>`;
+    return{title:'Study · '+label,back:true,html:`<div class="study">${head(scope==='book'?'Whole book':'Several chapters')}${tabs}<div id="sbody">${body}</div></div>`,after(){bindStudy(p,key,null)}}}
+  // one chapter or selected verses
+  const c=p.c1;const x=chapterStudy(p.b,c);const gen=scope==='verses'?S.study.gen[key]:null;
+  let st=gen||(x&&x.st),src=gen?'gen':x&&x.src;if(st&&scope==='verses'&&!gen)st=narrowStudy(st,p.v1,p.v2);
+  const prof=SE.profile(p.b,c,b.work);const sn=SRCNAME[src]||['',''];
+  const badge=st?`<p class="sbadge sb-${src}"><span class="tag ${src==='full'?'off':'ai'}">${sn[0]}</span> <span class="small muted">${esc(sn[1])}${scope==='verses'&&!gen?' · narrowed from the chapter study':''}</span></p>`:'';
+  const verses=bk.v[c-1];const nV=verses.length;
+  const passage=scope==='verses'?`<div class="spass">${verses.slice(p.v1-1,p.v2).map((t,i)=>`<p><a class="vn" href="#read-${p.b}-${c}-${p.v1+i}">${p.v1+i}</a> ${esc(t)}</p>`).join('')}</div>`:'';
+  const ct=await getCites(p.b).catch(()=>({}));
+  const top=verses.map((_,i)=>[i+1,verseCites(p.b,ct,c,i+1).filter(y=>y[1]==='c').length]).filter(y=>y[1]&&(!p.v1||(y[0]>=p.v1&&y[0]<=p.v2))).sort((a2,b2)=>b2[1]-a2[1]).slice(0,6);
+  const all=[];for(const[v1,v2,si]of(ct[c]||[]))if(!p.v1||(v2>=p.v1&&v1<=p.v2))all.push(si);const ss=sortSrc(all);
+  const extra={important_verses:top.length?`<p class="small muted" style="margin-top:12px">Most-cited verses in conference talks and lessons:</p><div class="chips">${top.map(([v,n])=>`<a class="chip" href="#read-${p.b}-${c}-${v}">v${v} · ${n}</a>`).join('')}</div>`:'',
+    source_references:ss.length?`<p class="small muted" style="margin-top:12px">Talks and lessons in this library that cite ${esc(label)} (${ss.length}):</p><ul class="list">${ss.slice(0,8).map(si=>srcLi(si)).join('')}</ul>${ss.length>8?`<button class="chip" id="sallsrc">Show all ${ss.length}</button>`:''}`:''};
+  if(st&&!st.important_verses&&mode==='deep'&&top.length)st={...st,important_verses:[]};
+  if(st&&!st.source_references&&mode==='deep'&&ss.length)st={...st,source_references:[]};
+  const canGen=!!sampleFn&&src!=='full'&&!(scope==='verses'&&gen);
+  const genBox=canGen?`<div class="ai-box sgen"><p class="small"><b>${src==='notes'||!st?'Want the full study?':'Write a study for just these verses?'}</b> Claude can write a ${scope==='verses'?'study of these verses':'deep study of this chapter'} with every section. Every quote and verse number is checked against the scripture text before it is shown.</p><button class="btn sm" id="sgo">${ic('spark')} Write the ${scope==='verses'?'verse':'deep'} study</button><div id="sgout" role="status"></div></div>`
+    :src==='notes'&&mode!=='quick'?`<p class="small muted snote">The full ${mode==='interactive'?'interactive activities':'deep study'} for this ${chLabel(b).toLowerCase()} ${mode==='interactive'?'are':'is'} not written yet. Quick study works now, and the talks and lessons below cite this chapter.</p>`:'';
+  const pick=`<details class="spick"><summary>${ic('list')} ${scope==='verses'?'Change verses':'Study selected verses'}</summary><form id="spf" class="row"><label>From <input type="number" id="sv1" min="1" max="${nV}" value="${p.v1||1}" inputmode="numeric"></label><label>to <input type="number" id="sv2" min="1" max="${nV}" value="${p.v2||nV}" inputmode="numeric"></label><button class="btn sm">Study</button></form></details>`;
+  const nav=`<div class="row snav"><a class="chip" href="#read-${p.b}-${c}${p.v1?'-'+p.v1:''}">${ic('book')} Read ${esc(scope==='verses'?label:refStr(p.b,c))}</a>${scope==='verses'?`<a class="chip" href="#cs-${p.b}-${c}">Whole ${chLabel(b).toLowerCase()}</a>`:''}${b.ch.length>1?`<a class="chip" href="#cs-${p.b}">Whole book</a>`:''}</div>`;
+  const body=st?SE.render(st,{books:SEB,mode,ic,done:S.study.kc[key]||{},extraHtml:mode==='deep'?extra:null,onChallenge:1,challengeDone:S.study.chal[key],onPonder:1}):`<div class="empty">${mascot('explorer')}<p>There are no study notes for ${esc(label)} yet.</p></div>`;
+  return{title:'Study · '+label,back:true,html:`<div class="study">${head((st&&st.chapter_title)||prof.genreName,badge)}${nav}${passage}${tabs}<div id="sbody">${body}</div>${genBox}${pick}<div class="pager">${studyPager(p.b,c)}</div></div>`,
+    after(){bindStudy(p,key,st,ss)}}};
+function studyPager(id,c){const b=BK[id];return`${c>1?`<a href="#cs-${id}-${c-1}">${ic('back')} ${chLabel(b)} ${c-1}</a>`:'<span></span>'}${c<b.ch.length?`<a href="#cs-${id}-${c+1}" style="margin-left:auto">${chLabel(b)} ${c+1} ${ic('next')}</a>`:''}`}
+function bindStudy(p,key,st,ss){const root=$('.study');if(!root)return;journey('understand');
+  root.querySelectorAll('.smode [data-m]').forEach(t=>t.onclick=()=>{S.study.mode=t.dataset.m;save();render()});
+  const sb=$('#sbody');const label=SE.passageLabel(p,SEB);
+  SE.bind(sb,{onAnswer:(i,ok,j)=>{(S.study.kc[key]=S.study.kc[key]||{})[i]=j;S.quiz.total++;if(ok)S.quiz.correct++;save();sfx(ok?'right':'wrong');journey('practice')},
+    onComplete:(sc,n)=>{act('quiz');xp('study:'+key,20,'Knowledge check');toast(`${sc} of ${n} correct`)},
+    onChallenge:()=>{const q=st&&st.personal_challenge;studyWrite(`Challenge · ${label}`,q?q.reflection:'',['challenge'],p,()=>{S.study.chal[key]=1;save();xp('chal:'+key+':'+today(),15,'Personal challenge');render()})},
+    onPonder:i=>{const q=st&&st.reflection_questions&&st.reflection_questions[i];studyWrite(`Ponder · ${label}`,q?q.q:'',['ponder'],p)}});
+  const f=$('#spf');if(f)f.onsubmit=e=>{e.preventDefault();const v1=+$('#sv1').value,v2=+$('#sv2').value;const q=SE.parsePassage(`${p.b}-${p.c1}-${Math.min(v1,v2)}-${Math.max(v1,v2)}`,SEB);if(q)location.hash='cs-'+SE.passageArg(q);else toast('Choose verses in this chapter')};
+  const all=$('#sallsrc');if(all)all.onclick=()=>sheet(`<h3 class="h2" style="margin-top:0">Talks and lessons · ${esc(label)}</h3><ul class="list">${ss.map(si=>srcLi(si)).join('')}</ul>`);
+  const go=$('#sgo');if(go)go.onclick=()=>studyGenerate(p,key,go)}
+function studyWrite(ti,q,tags,p,done){sheet(`<div class="shh"><b>${esc(ti)}</b><button class="ib" data-close aria-label="Close">${ic('x')}</button></div>${q?`<p style="font-weight:650">${esc(q)}</p>`:''}<textarea id="swt" style="min-height:120px;width:100%" placeholder="Write your thoughts…"></textarea><button class="btn block" id="sws" style="margin-top:10px">${ic('check')} Save to journal</button>`,el=>{
+  el.querySelector('[data-close]').onclick=closeSheet;el.querySelector('#sws').onclick=()=>{const body=el.querySelector('#swt').value.trim();if(!body){el.querySelector('#swt').focus();return}const now=Date.now();
+    S.journal.push({id:'j'+now.toString(36),ti,body:(q?q+'\n\n':'')+body,tags,ref:`${p.b}.${p.c1||1}.${p.v1||1}`,ct:now,ut:now});save();act('reflect');journey('reflect');closeSheet();toast('Saved to your journal');done&&done()}})}
+async function studyGenerate(p,key,btn){const out=$('#sgout');btn.disabled=true;out.innerHTML='<p class="small muted">Writing the study and checking every quote and verse number… this can take a minute.</p>';
+  try{const c=p.c1;const b=BK[p.b];const vs=BOOK[p.b].v[c-1];
+    const ct=await getCites(p.b).catch(()=>({}));const srcs=sortSrc((ct[c]||[]).filter(([v1,v2])=>!p.v1||(v2>=p.v1&&v1<=p.v2)).map(x=>x[2])).slice(0,12).map(si=>{const s=SRC[si];return s.t==='gc'?`Conference talk "${s.ti}" by ${s.sp} (${confName(s.d)})`:`Come, Follow Me lesson "${s.ti}" (${s.d})`});
+    const prompt=SE.buildPrompt({b:p.b,c,work:b.work,bookName:b.name,label:SE.passageLabel(p,SEB),verses:vs,v1:p.v1,v2:p.v2,head:BOOK[p.b].h[c],scope:SE.scopeOf(p),sources:srcs,bookIds:C.books.map(x=>x.id).join(', ')});
+    const raw=await sampleFn.json(prompt,{modelTier:'default'});
+    Object.assign(raw,{schema:2,book:p.b,chapter:c,passage_range:p.v1?`${p.b}.${c}.${p.v1}-${p.v2}`:`${p.b}.${c}`,standard_work:b.work,content_disclaimer:SE.DISCLAIMER});raw.source_references=[];
+    const r=SE.clean(raw,seEnv);if(r.errors&&r.errors.length&&!r.study.chapter_overview)throw new Error('check');
+    r.study.meta={origin:'generated',at:Date.now(),removed:r.removed.length};S.study.gen[key]=r.study;save();journey('understand');render()}
+  catch(e){btn.disabled=false;out.innerHTML=`<p class="small muted">${e&&e.code==='not_granted'?'Study writing is not allowed here.':e&&e.code==='rate_limited'?'Too many requests just now. Try again in a minute.':'Could not write a study that passed the checks. Please try again.'}</p>`}}
 
 /* ---------- study hub ---------- */
 VIEWS.history=historyView;
@@ -885,7 +958,7 @@ VIEWS.settings=async()=>({title:'Settings',back:true,html:`${tipRow('sitting-res
    $('#nm').onchange=e=>{S.name=e.target.value.trim().slice(0,40);save();toast(S.name?'Name saved':'Name removed')};
    $('#bkf').onclick=()=>saveBackup();$('#rkf').onclick=()=>openBackup();$('#exp').onclick=()=>{const t=backupText();S.lastBackup=Date.now();save();$('#dz').innerHTML=`<div class="card" style="margin-top:10px"><p class="small muted" style="margin-top:0">Your backup. Keep it somewhere safe.</p><textarea readonly style="min-height:120px;font-size:13px">${esc(t)}</textarea></div>`;navigator.clipboard?.writeText(t).then(()=>toast('Backup copied'),()=>toast('Select the text above and copy it'))};
    $('#imp').onclick=()=>{$('#dz').innerHTML=`<div class="card" style="margin-top:10px"><textarea id="it" style="min-height:120px" placeholder="Paste a backup here"></textarea><button class="btn sm" id="ido" style="margin-top:10px">${ic('upload')} Restore</button></div>`;$('#ido').onclick=()=>restoreText($('#it').value)};
-   $('#del').onclick=()=>{$('#dz').innerHTML=`<div class="card" style="margin-top:10px"><p class="small" style="margin-top:0">This removes notes, highlights, journal entries and progress from this device.</p><button class="btn sm danger" id="dyes">${ic('trash')} Delete everything</button></div>`;$('#dyes').onclick=()=>{S=Object.assign({},DEF,{days:{},journal:[],xp:[],xpKeys:{},hl:{},notes:{},bm:[],read:{},recent:[],journey:{},opened:{talk:{},lesson:{},conn:0},ai:{},lessonsDone:{},quiz:{rounds:0,correct:0,total:0}});save();toast('All data deleted');location.hash='home'}}}});
+   $('#del').onclick=()=>{$('#dz').innerHTML=`<div class="card" style="margin-top:10px"><p class="small" style="margin-top:0">This removes notes, highlights, journal entries and progress from this device.</p><button class="btn sm danger" id="dyes">${ic('trash')} Delete everything</button></div>`;$('#dyes').onclick=()=>{S=Object.assign({},DEF,{days:{},journal:[],xp:[],xpKeys:{},hl:{},notes:{},bm:[],read:{},recent:[],journey:{},opened:{talk:{},lesson:{},conn:0},ai:{},study:{mode:'deep',kc:{},chal:{},gen:{}},lessonsDone:{},quiz:{rounds:0,correct:0,total:0}});save();toast('All data deleted');location.hash='home'}}}});
 VIEWS.audit=async()=>({title:'Coverage audit',back:true,html:`<p class="small muted">Counts of books, chapters and verses in this library compared with the expected totals for the English edition. The last column checks each verse against the copies you saved in the project.</p>
   <div class="card scroll" style="padding:8px 14px"><table class="audit"><thead><tr><th>Work</th><th>Books</th><th>Chapters</th><th>Verses</th><th><span class="sr">Status</span></th></tr></thead><tbody>${L.audit.map(a=>`<tr><td>${esc(a.name)}</td><td>${a.books}/${a.expected.books}</td><td>${a.chapters}/${a.expected.chapters}</td><td>${a.verses.toLocaleString()}/${a.expected.verses.toLocaleString()}</td><td class="${a.complete?'ok-t':''}">${a.complete?`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Complete"><path d="${P.checkc}"/></svg>`:'Partial'}</td></tr>`).join('')}</tbody></table></div>
   <h3 class="h3">Checked against your saved copies</h3><ul class="list">${L.audit.map(a=>`<li class="li"><span class="grow"><span class="t">${esc(a.name)}</span><span class="s" style="display:block">${a.matched.toLocaleString()} of ${a.verses.toLocaleString()} verses found word for word${a.sample_unmatched.length?' · differences at '+esc(a.sample_unmatched.join(', ')):''}</span></span></li>`).join('')}</ul>
